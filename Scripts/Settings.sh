@@ -34,3 +34,20 @@ fi
 if [ -n "$WRT_PACKAGE" ]; then
 	echo -e "$WRT_PACKAGE" >> ./.config
 fi
+
+# RTL9617C CPU 默认动态调频 400-1200MHz
+case "$WRT_CONFIG" in
+    PT1500-H10|PT1570-H10-CT)
+        cat > target/linux/rtl9617c/base-files/etc/uci-defaults/93-rtl9617c-cpu-default <<'CPU'
+#!/bin/sh
+
+uci -q get system.cpu >/dev/null && exit 0
+
+uci -q set system.cpu=cpu
+uci -q set system.cpu.governor='schedutil'
+uci -q set system.cpu.min_freq='400000'
+uci -q set system.cpu.max_freq='1200000'
+uci -q commit system
+CPU
+        ;;
+esac
