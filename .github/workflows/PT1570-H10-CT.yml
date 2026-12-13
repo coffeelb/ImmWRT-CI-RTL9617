@@ -35,7 +35,7 @@ jobs:
       matrix:
         CONFIG: [PT1570-H10-CT]
         REPO_INFO:
-          - {SOURCE: "crysister/rtl9617c-immortalwrt", BRANCH: "feat/rtl9617c-pt1570-h10-ct"}
+          - {SOURCE: "crysister/rtl9617c-immortalwrt", BRANCH: "master"}
 
     #调用公用编译核心WRT-CORE.yml
     uses: ./.github/workflows/WRT-CORE.yml
