@@ -49,5 +49,49 @@ uci -q set system.cpu.min_freq='400000'
 uci -q set system.cpu.max_freq='1200000'
 uci -q commit system
 CPU
+
+        # 仅精简编译目录中的 QoS v2 界面，保留共享隧道数据和 RPC
+        node <<'QOS_UI' || exit 1
+const fs = require('fs');
+process.chdir('feeds/rtl9617c/luci-app-rtl9617c-qos-v2');
+const menu = 'root/usr/share/luci/menu.d/luci-app-rtl9617c-qos-v2.json';
+const view = 'htdocs/luci-static/resources/view/rtl9617c-qos-v2/';
+const po = 'po/zh_Hans/rtl9617c-qos-v2.po';
+const read = path => fs.readFileSync(path, 'utf8');
+const routes = JSON.parse(read(menu));
+const hidden = ['mirror', 'dos', 'vpn'].map(name => 'admin/network/rtl9617c_' + name);
+for (const key of hidden) {
+    if (!routes[key]) throw Error('QoS v2 菜单已变化: ' + key);
+    delete routes[key];
+}
+
+function removeOnce(text, pattern) {
+    const matches = text.match(pattern);
+    if (!matches || matches.length !== 1) throw Error('QoS v2 界面已变化: ' + pattern);
+    return text.replace(pattern, '');
+}
+
+function trimGuide(text) {
+    text = removeOnce(text, /\\?"VPN Hardware Offload \(L2TP \/ PPTP\)\\?" uses [^;\n]+; /g);
+    return removeOnce(text, /VPN hardware offload entry, /g);
+}
+
+const te = removeOnce(read(view + 'te.js'),
+    /^\t{3}E\('span', \{\}, \[\n\t{4}_\('3\. Hardware DoS Protection[^\n]*\n(?:\t{4}[^\n]*\n)*\t{3}\]\)\n/gm);
+const offload = trimGuide(removeOnce(read(view + 'offload.js'),
+    /^\t{3}q\.card\(_\('VPN Hardware Tunnel Offload [^\n]*\n(?:\t{4}[^\n]*\n)*\t{4}\]\),\n/gm));
+let zh = trimGuide(read(po));
+zh = removeOnce(zh, /「VPN 硬件加速 \(L2TP \/ PPTP\)」[^；\n]+；/g);
+zh = removeOnce(zh, /VPN 硬件卸载入口、/g);
+
+for (const source of [te, offload]) {
+    if (hidden.some(key => source.includes(key))) throw Error('QoS v2 仍有失效链接');
+    new Function(source); // 只检查 LuCI 脚本语法
+}
+fs.writeFileSync(menu, JSON.stringify(routes, null, '\t') + '\n');
+fs.writeFileSync(view + 'te.js', te);
+fs.writeFileSync(view + 'offload.js', offload);
+fs.writeFileSync(po, zh);
+QOS_UI
         ;;
 esac
