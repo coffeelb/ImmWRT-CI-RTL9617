@@ -15,6 +15,9 @@ CONFIG_PACKAGE_luci-app-rtl9617c-pe=y
 CONFIG_PACKAGE_luci-app-rtl9617c-qos-v2=y
 CONFIG_PACKAGE_luci-app-rtl9617c-qos-v2_WITH_DPI=y
 CONFIG_PACKAGE_kmod-rtl9617c-dpi=y
+CONFIG_PACKAGE_luci-app-rtl9617c-iptv-v2=n
+CONFIG_PACKAGE_luci-app-rtl9617c-iptv-v2_WITH_RTP2HTTPD=n
+CONFIG_PACKAGE_luci-app-rtl9617c-iptv-v2_WITH_OMCPROXY=n
 CONFIG_PACKAGE_luci-app-rtl9617c-fxs=y
 #删除插件
 CONFIG_PACKAGE_luci-app-attendedsysupgrade=n
