@@ -53,6 +53,7 @@ UPDATE_PACKAGE "luci-app-wolultra" "VIKINGYFY/packages" "main" "pkg"
 UPDATE_PACKAGE "coffeelb-packages" "coffeelb/packages" "main" "" "miniupnpd luci-app-upnp"
 UPDATE_PACKAGE "singgate" "coffeelb/singgate" "main" "" "luci-app-singgate sing-box"
 UPDATE_PACKAGE "mimogate" "coffeelb/mimogate" "main" "" "luci-app-mimogate mihomo-meta"
+UPDATE_PACKAGE "wgfast" "coffeelb/luci-app-wgfast" "main"
 UPDATE_PACKAGE "cddns" "coffeelb/luci-app-cddns" "main"
 
 UPDATE_PACKAGE "diskman" "sbwml/luci-app-diskman" "main"
