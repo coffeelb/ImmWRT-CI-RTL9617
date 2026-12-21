@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 VIKINGYFY
+
+name: Release&Run-Clean
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_releases:
+        description: '保留最新 Release 数量（0 = 全部清空）'
+        required: false
+        default: '0'
+        type: string
+      keep_runs:
+        description: '保留最新已结束 Workflow Run 数量（0 = 全部清空）'
+        required: false
+        default: '0'
+        type: string
+      delete_tags:
+        description: '删除 Release 时同步删除对应 git tag'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  cleanup:
+    name: Clean Releases and Workflow Runs
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEEP_RELEASES: ${{ inputs.keep_releases }}
+      KEEP_RUNS: ${{ inputs.keep_runs }}
+      DELETE_TAGS: ${{ inputs.delete_tags }}
+      SELF_RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          KEEP_RELEASES="${KEEP_RELEASES:-0}"
+          KEEP_RUNS="${KEEP_RUNS:-0}"
+          if ! [[ "$KEEP_RELEASES" =~ ^[0-9]+$ ]]; then
+            echo "::error::keep_releases 必须是非负整数，当前值: $KEEP_RELEASES"
+            exit 1
+          fi
+          if ! [[ "$KEEP_RUNS" =~ ^[0-9]+$ ]]; then
+            echo "::error::keep_runs 必须是非负整数，当前值: $KEEP_RUNS"
+            exit 1
+          fi
+          echo "保留 Release: $KEEP_RELEASES | 保留 Run: $KEEP_RUNS | 同步删 tag: $DELETE_TAGS"
+
+      - name: Clean Releases
+        id: releases
+        run: |
+          set -euo pipefail
+          KEEP="${KEEP_RELEASES:-0}"
+          DELETED=0
+          FAILED=0
+
+          TARGETS=$(mktemp)
+          trap 'rm -f "$TARGETS"' EXIT
+
+          gh api --paginate "repos/${GH_REPO}/releases?per_page=100" \
+            --jq '.[] | {id, tag_name, created_at}' \
+            | jq -sr --argjson keep "$KEEP" \
+              'sort_by(.created_at) | reverse | .[$keep:] | .[] | [.id, (.tag_name // "")] | @tsv' \
+            > "$TARGETS"
+
+          FLAGS=(--repo "$GH_REPO" --yes)
+          if [ "${DELETE_TAGS}" = "true" ]; then
+            FLAGS+=(--cleanup-tag)
+          fi
+
+          while IFS=$'\t' read -r REL_ID TAG; do
+            [ -n "$REL_ID" ] || continue
+            if [ -n "$TAG" ]; then
+              echo "删除 Release: $TAG (id=$REL_ID)"
+              if gh release delete "$TAG" "${FLAGS[@]}"; then
+                DELETED=$((DELETED + 1))
+              else
+                echo "::warning::删除 Release 失败: $TAG (id=$REL_ID)"
+                FAILED=$((FAILED + 1))
+              fi
+            else
+              echo "删除无 tag 的 Release (id=$REL_ID)"
+              if gh api -X DELETE "repos/${GH_REPO}/releases/${REL_ID}" >/dev/null; then
+                DELETED=$((DELETED + 1))
+              else
+                echo "::warning::删除 Release 失败: id=$REL_ID"
+                FAILED=$((FAILED + 1))
+              fi
+            fi
+          done < "$TARGETS"
+
+          echo "deleted=$DELETED" >> "$GITHUB_OUTPUT"
+          echo "failed=$FAILED" >> "$GITHUB_OUTPUT"
+          echo "Release 清理完成：已删除 $DELETED，失败 $FAILED"
+
+      - name: Clean Workflow Runs
+        id: runs
+        run: |
+          set -euo pipefail
+          KEEP="${KEEP_RUNS:-0}"
+          DELETED=0
+          FAILED=0
+
+          TARGETS=$(mktemp)
+          trap 'rm -f "$TARGETS"' EXIT
+
+          gh api --paginate "repos/${GH_REPO}/actions/runs?per_page=100" \
+            --jq '.workflow_runs[] | {id, name, status, created_at}' \
+            | jq -sr --argjson keep "$KEEP" --argjson self "$SELF_RUN_ID" \
+              '[.[] | select(.status == "completed" and .id != $self)] | sort_by(.created_at) | reverse | .[$keep:] | .[] | [.id, (.name // "")] | @tsv' \
+            > "$TARGETS"
+
+          while IFS=$'\t' read -r RUN_ID RUN_NAME; do
+            [ -n "$RUN_ID" ] || continue
+            echo "删除 Workflow Run: $RUN_ID ($RUN_NAME)"
+            if gh api -X DELETE "repos/${GH_REPO}/actions/runs/${RUN_ID}" >/dev/null; then
+              DELETED=$((DELETED + 1))
+            else
+              echo "::warning::删除 Workflow Run 失败: $RUN_ID ($RUN_NAME)"
+              FAILED=$((FAILED + 1))
+            fi
+          done < "$TARGETS"
+
+          echo "deleted=$DELETED" >> "$GITHUB_OUTPUT"
+          echo "failed=$FAILED" >> "$GITHUB_OUTPUT"
+          echo "Workflow Run 清理完成：已删除 $DELETED，失败 $FAILED（当前运行中的自身 run 已自动跳过）"
+
+      - name: Summary
+        if: always()
+        env:
+          REL_DELETED: ${{ steps.releases.outputs.deleted || '0' }}
+          REL_FAILED: ${{ steps.releases.outputs.failed || '0' }}
+          RUN_DELETED: ${{ steps.runs.outputs.deleted || '0' }}
+          RUN_FAILED: ${{ steps.runs.outputs.failed || '0' }}
+        run: |
+          {
+            echo "## Release&Run-Clean 清理结果"
+            echo ""
+            echo "| 项目 | 保留设置 | 已删除 | 失败 |"
+            echo "|---|---|---|---|"
+            echo "| Releases (delete_tags=\`${DELETE_TAGS}\`) | \`${KEEP_RELEASES:-0}\` | ${REL_DELETED} | ${REL_FAILED} |"
+            echo "| Workflow Runs | \`${KEEP_RUNS:-0}\` | ${RUN_DELETED} | ${RUN_FAILED} |"
+            echo ""
+            echo "> 运行中的 Workflow Run（包括本次清理任务自身）不会被删除。"
+          } >> "$GITHUB_STEP_SUMMARY"
