@@ -24,6 +24,12 @@ echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
 
+# PT1500-H01 无 FXS 硬件
+if [ "$WRT_CONFIG" = "PT1500-H01" ]; then
+	sed -i '/^CONFIG_PACKAGE_luci-app-rtl9617c-fxs=/d' ./.config
+	echo "CONFIG_PACKAGE_luci-app-rtl9617c-fxs=n" >> ./.config
+fi
+
 #引入私有扩展配置
 if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
 	echo "Applying private configurations from PRIVATE.txt..."
@@ -37,7 +43,7 @@ fi
 
 # RTL9617C CPU 默认动态调频 400-1200MHz
 case "$WRT_CONFIG" in
-    PT1500-H10|PT1570-H10-CT)
+    PT1500-H01|PT1500-H10|PT1570-H10-CT)
         cat > target/linux/rtl9617c/base-files/etc/uci-defaults/93-rtl9617c-cpu-default <<'CPU'
 #!/bin/sh
 
