@@ -1,57 +1,40 @@
-# 高质量<免费>交流群
+# ImmWRT-CI-RTL9617
 
-[IPQ技术讨论群](https://qm.qq.com/q/v7nMhzB4oU)
+## 支持机型
 
-# 高质量<付费>中转站
+所有机型均调用共用核心 [`WRT-CORE.yml`](.github/workflows/WRT-CORE.yml)，编译产物自动发布至 Releases：
 
-[LiBwrt-Ai](https://api.zipimg.cn/register?aff=FFPS3UMJ8HJD)
+| Workflow | 配置文件 | 目标设备 | 机型专属包 / 硬件说明 |
+|---|---|---|---|
+| `PT1500-H01` | `Config/PT1500-H01.txt` | 友华 PT1500-H01 (2.5G) | `youhua_pt1500_h01_2p5g`，无电话口、无 USB |
+| `PT1500-H10` | `Config/PT1500-H10.txt` | 友华 PT1500-H10 (2.5G) | `youhua_pt1500_h10_2p5g`，含 FXS 电话口 + `luci-app-rtl9617c-fxs` + `rtl9617c-fxs-h248`（无 USB） |
+| `PT1570-H10-CT` | `Config/PT1570-H10-CT.txt` | 友华 PT1570-H10-CT (2.5G) | `youhua_pt1570_h10_ct_2p5g`，Wi-Fi 6 (`rtw89` + WFO) + FXS 电话口（含 `rtl9617c-fxs-h248`）+ USB 3.0（含 `kmod-usb-net-{rndis,cdc-ncm,cdc-eem}`） |
 
-# 本地编译器
+> 上游 `target/linux/rtl9617c/image/Makefile` 的 `DEVICE_PACKAGES` 会自动按机型并入 `omcproxy`、`rtl9617c-pon-control`、`rtl9617c-pe-offload`，以及对应机型的 `wpad-mbedtls` / `rtw89` / `wfo` 和 `audio-support` / `kmod-rtl9617c-fxs` / `rtl9617c-fxs-tools`。
 
-https://github.com/VIKINGYFY/OWRT-Tools.git
+---
 
-# 自用修改版插件
+## 默认信息
 
-https://github.com/VIKINGYFY/packages.git
+| 项目 | 默认值 |
+|---|---|
+| 管理地址 | `192.168.6.1` |
+| 主机名 | `ImmortalWrt` |
+| 登录密码 | 无（空密码） |
+| 界面主题 / 语言 | `bootstrap` / 简体中文（`zh_Hans`） |
+| 时区 | `Asia/Shanghai` |
+| CPU 默认调频 | `schedutil`，`400–1200 MHz`（`Scripts/Settings.sh` 写入首启脚本 `93-rtl9617c-cpu-default`） |
 
-# CloseWRT-CI
+---
 
-源码：
+## 致谢
 
-https://github.com/chasey-dev/immortalwrt-mt798x-rebase.git
+- [`VIKINGYFY/CloseWRT-CI`](https://github.com/VIKINGYFY/CloseWRT-CI) — 本仓库 CI 框架上游
+- [`crysister/rtl9617c-immortalwrt`](https://github.com/crysister/rtl9617c-immortalwrt) — RTL9617C 原生 ImmortalWrt 主树（Linux 6.18）
+- [`crysister/rtl9617c-packages`](https://github.com/crysister/rtl9617c-packages) & [`crysister/rtl9617c-toys`](https://github.com/crysister/rtl9617c-toys) — RTL9617C 全套硬件卸载、PON/PE/QoS-v2/FXS/WFO 与温度挂件
+- [`dhxdltx/Actions-OpenWrt-RTL9617C`](https://github.com/dhxdltx/Actions-OpenWrt-RTL9617C) — 部分内核模块与 `rtl9617c-fxs-h248` 配置选型参考
+- [`VIKINGYFY/packages`](https://github.com/VIKINGYFY/packages) — `luci-app-wolultra`
 
-https://github.com/Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly.git
+## License
 
-# U-BOOT
-
-全新版：
-
-https://github.com/VIKINGYFY/UBOOT-CI/releases
-
-# 注意
-
-本项目仅支持编译带有defconfig目录的MTK SDK闭源项目。
-
-# 固件简要说明
-
-固件每周一早上5点自动编译。
-
-固件信息里的时间为编译开始的时间，方便核对上游源码提交时间。
-
-# 目录简要说明
-
-workflows——自定义CI配置
-
-Scripts——自定义脚本
-
-Config——自定义配置
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=vikingyfy%2Fclosewrt-ci&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=vikingyfy/closewrt-ci&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=vikingyfy/closewrt-ci&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=vikingyfy/closewrt-ci&type=date&legend=top-left" />
- </picture>
-</a>
+[MIT](./LICENSE)
