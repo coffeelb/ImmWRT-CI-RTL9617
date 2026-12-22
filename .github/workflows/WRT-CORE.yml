@@ -194,6 +194,13 @@ jobs:
 
           make defconfig -j$(nproc) && make clean -j$(nproc)
 
+          while IFS= read -r TARGET_SYM; do
+            if ! grep -Fqx "$TARGET_SYM" .config; then
+              echo "::error::defconfig 未保留目标配置: $TARGET_SYM（上游可能改名或移除该目标）"
+              exit 1
+            fi
+          done < <(grep -E '^CONFIG_TARGET_[^=]+=y$' "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt")
+
       - name: Prepare Rust Toolchain
         if: ${{ !inputs.WRT_TEST }}
         run: |

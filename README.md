@@ -10,7 +10,7 @@
 | `PT1500-H10` | `Config/PT1500-H10.txt` | 友华 PT1500-H10 (2.5G) | `youhua_pt1500_h10_2p5g`，含 FXS 电话口 + `luci-app-rtl9617c-fxs` + `rtl9617c-fxs-h248`（无 USB） |
 | `PT1570-H10-CT` | `Config/PT1570-H10-CT.txt` | 友华 PT1570-H10-CT (2.5G) | `youhua_pt1570_h10_ct_2p5g`，Wi-Fi 6 (`rtw89` + WFO) + FXS 电话口（含 `rtl9617c-fxs-h248`）+ USB 3.0（含 `kmod-usb-net-{rndis,cdc-ncm,cdc-eem}`） |
 
-> 上游 `target/linux/rtl9617c/image/Makefile` 的 `DEVICE_PACKAGES` 会自动按机型并入 `omcproxy`、`rtl9617c-pon-control`、`rtl9617c-pe-offload`，以及对应机型的 `wpad-mbedtls` / `rtw89` / `wfo` 和 `audio-support` / `kmod-rtl9617c-fxs` / `rtl9617c-fxs-tools`。
+> 上游 `target/linux/taurus/image/Makefile` 的 `DEVICE_PACKAGES` 会自动按机型并入 `omcproxy`、`rtl9617c-pon-control`、`rtl9617c-pe-offload`，以及对应机型的 `wpad-mbedtls` / `rtw89` / `wfo` 和 `audio-support` / `kmod-rtl9617c-fxs` / `rtl9617c-fxs-tools`。
 
 ---
 

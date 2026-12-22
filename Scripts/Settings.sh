@@ -38,7 +38,8 @@ fi
 # RTL9617C CPU 默认动态调频 400-1200MHz
 case "$WRT_CONFIG" in
     PT1500-H01|PT1500-H10|PT1570-H10-CT)
-        cat > target/linux/rtl9617c/base-files/etc/uci-defaults/93-rtl9617c-cpu-default <<'CPU'
+        mkdir -p target/linux/taurus/base-files/etc/uci-defaults
+        cat > target/linux/taurus/base-files/etc/uci-defaults/93-rtl9617c-cpu-default <<'CPU'
 #!/bin/sh
 
 uci -q get system.cpu >/dev/null && exit 0
