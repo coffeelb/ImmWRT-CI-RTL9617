@@ -1,6 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 VIKINGYFY
+# Modified by coffeelb
 
 #安装和更新软件包
 UPDATE_PACKAGE() {
