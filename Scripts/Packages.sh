@@ -99,6 +99,40 @@ UPDATE_VERSION() {
 #UPDATE_VERSION "软件包名" "测试版，true，可选，默认为否"
 #UPDATE_VERSION "sing-box"
 
+#按需引入官方 honk 源码包（仅提取 honk 相关目录，避免引入 vmlinux-btf/dae 冲突）
+HONK_ENABLED=0
+for CFG_FILE in "${GITHUB_WORKSPACE}/Config/${WRT_CONFIG}.txt" \
+                "${GITHUB_WORKSPACE}/Config/GENERAL.txt" \
+                "${GITHUB_WORKSPACE}/Config/PRIVATE.txt"; do
+	if [ -f "$CFG_FILE" ] && grep -Fqx 'CONFIG_PACKAGE_honk=y' "$CFG_FILE"; then
+		HONK_ENABLED=1
+		break
+	fi
+done
+if [ "$HONK_ENABLED" -eq 0 ] && printf '%b\n' "${WRT_PACKAGE:-}" | grep -Fqx 'CONFIG_PACKAGE_honk=y'; then
+	HONK_ENABLED=1
+fi
+if [ "$HONK_ENABLED" -eq 1 ]; then
+	echo " "
+	echo "Fetching official daeuniverse honk packages..."
+	rm -rf ./package/_daeuniverse_tmp
+	git clone --depth=1 --single-branch --branch main \
+		"https://github.com/daeuniverse/openwrt-packages.git" ./package/_daeuniverse_tmp
+	for D in honk luci-app-honk luci-lib-daeuniverse vmlinux-btf-builtin; do
+		rm -rf "./package/$D"
+		cp -rf "./package/_daeuniverse_tmp/$D" "./package/$D"
+	done
+	rm -rf ./package/_daeuniverse_tmp
+
+	if [ "${WRT_TEST:-false}" != "true" ]; then
+		HONK_TAG=$(grep -oP '^HONK_GIT_TAG:=\$\(if \$\(HONK_GIT_TAG\),\$\(HONK_GIT_TAG\),\K[^)]+' ./package/honk/Makefile || true)
+		HONK_TAG=${HONK_TAG:-v0.1.0-beta.7}
+		echo "Cloning daeuniverse/honk tag: $HONK_TAG"
+		git clone --depth=1 --single-branch --branch "$HONK_TAG" \
+			"https://github.com/daeuniverse/honk.git" ./package/honk/src
+	fi
+fi
+
 #引入私有扩展脚本
 if [ -f "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh" ]; then
 	source "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh"
