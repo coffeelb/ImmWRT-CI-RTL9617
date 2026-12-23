@@ -9,3 +9,8 @@ CONFIG_PACKAGE_kmod-usb-net=y
 CONFIG_PACKAGE_kmod-usb-net-rndis=y
 CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=y
 CONFIG_PACKAGE_kmod-usb-net-cdc-eem=y
+#HONK 官方源码构建（内核 BTF 与依赖见 GENERAL.txt）
+CONFIG_PACKAGE_honk=y
+CONFIG_PACKAGE_vmlinux-btf-builtin=y
+# CONFIG_PACKAGE_vmlinux-btf is not set
+CONFIG_PACKAGE_luci-app-honk=y
