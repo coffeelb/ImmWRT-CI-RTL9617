@@ -106,6 +106,7 @@ jobs:
             echo "WRT_INFO=${WRT_SOURCE%%/*}"
             echo "WRT_MARK=CAPTAIN"
             echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")"
+            echo "WRT_CACHE_OS=$WRT_CACHE_OS"
             echo "WRT_CACHE_PREFIX=$WRT_CACHE_PREFIX"
             echo "WRT_CACHE_TARGET=$WRT_CACHE_TARGET"
             echo "WRT_SUBTARGET=$WRT_SUBTARGET"
@@ -231,11 +232,13 @@ jobs:
           $GITHUB_WORKSPACE/.github/scripts/prepare-rust.sh
 
       - name: Prepare Honk Rust Toolchain
+        id: honk-meta
         if: ${{ !inputs.WRT_TEST }}
         run: |
           set -euo pipefail
           cd ./wrt/
           if ! grep -Fqx 'CONFIG_PACKAGE_honk=y' .config; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "honk is not enabled; skipping honk toolchain setup"
             exit 0
           fi
@@ -274,6 +277,36 @@ jobs:
           rm -f "$TMP_BL"
           echo "$CARGO_BIN" >> "$GITHUB_PATH"
           "$CARGO_BIN/bpf-linker" --version
+
+          HONK_COMMIT=$(git rev-parse HEAD)
+          HONK_RECIPE_HASH=$(sha256sum ../Makefile ../build.sh | sha256sum | cut -c1-12)
+          HONK_CACHE_PREFIX="honk-cargo-${WRT_CACHE_OS}-${WRT_CACHE_TARGET}"
+          HONK_CACHE_KEY="${HONK_CACHE_PREFIX}-${HONK_COMMIT}-${STABLE}-${EBPF_NIGHTLY}-${HONK_RECIPE_HASH}"
+          {
+            echo "enabled=true"
+            echo "honk_commit=$HONK_COMMIT"
+            echo "cache_prefix=$HONK_CACHE_PREFIX"
+            echo "cache_key=$HONK_CACHE_KEY"
+          } >> "$GITHUB_OUTPUT"
+          echo "Honk cache key: $HONK_CACHE_KEY"
+
+      - name: Restore Honk Cargo Cache
+        id: honk-cache-restore
+        if: ${{ !inputs.WRT_TEST && steps.honk-meta.outputs.enabled == 'true' }}
+        uses: actions/cache/restore@main
+        with:
+          key: ${{steps.honk-meta.outputs.cache_key}}
+          restore-keys: |
+            ${{steps.honk-meta.outputs.cache_prefix}}-${{steps.honk-meta.outputs.honk_commit}}-
+            ${{steps.honk-meta.outputs.cache_prefix}}-
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+            ~/.cargo/git/db
+            ~/.cargo/git/checkouts
+            ./wrt/.honk-cargo-target
+            ./wrt/.honk-ebpf-target
 
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}
@@ -317,6 +350,20 @@ jobs:
             ./wrt/.ccache
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
+
+      - name: Save Honk Cargo Cache
+        if: ${{ !inputs.WRT_TEST && success() && steps.honk-meta.outputs.enabled == 'true' && steps.honk-cache-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@main
+        with:
+          key: ${{steps.honk-meta.outputs.cache_key}}
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+            ~/.cargo/git/db
+            ~/.cargo/git/checkouts
+            ./wrt/.honk-cargo-target
+            ./wrt/.honk-ebpf-target
 
       - name: Machine Information
         run: |

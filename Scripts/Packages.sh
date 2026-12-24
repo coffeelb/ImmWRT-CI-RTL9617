@@ -130,6 +130,12 @@ if [ "$HONK_ENABLED" -eq 1 ]; then
 		echo "Cloning daeuniverse/honk tag: $HONK_TAG"
 		git clone --depth=1 --single-branch --branch "$HONK_TAG" \
 			"https://github.com/daeuniverse/honk.git" ./package/honk/src
+		HONK_CARGO_TARGET="$(realpath -m "$PWD/.honk-cargo-target")"
+		HONK_EBPF_TARGET="$(realpath -m "$PWD/.honk-ebpf-target")"
+		mkdir -p "$HONK_CARGO_TARGET" "$HONK_EBPF_TARGET"
+		rm -rf ./package/honk/src/target ./package/honk/src/crates/honk-ebpf/target
+		ln -s "$HONK_CARGO_TARGET" ./package/honk/src/target
+		ln -s "$HONK_EBPF_TARGET" ./package/honk/src/crates/honk-ebpf/target
 	fi
 fi
 
