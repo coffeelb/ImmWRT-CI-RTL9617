@@ -123,9 +123,28 @@ jobs:
 
           cd ./wrt/
           WRT_HASH=$(git rev-parse HEAD)
+          CACHE_CFG_STREAM=$(
+            cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" 2>/dev/null || true
+            if [[ "${WRT_CONFIG,,}" != *"test"* ]]; then
+              cat "$GITHUB_WORKSPACE/Config/GENERAL.txt" 2>/dev/null || true
+            fi
+            [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ] && cat "$GITHUB_WORKSPACE/Config/PRIVATE.txt" || true
+            printf '%b\n' "${WRT_PACKAGE:-}"
+          )
+          CACHE_FLAG() {
+            local VAL
+            VAL=$(printf '%s\n' "$CACHE_CFG_STREAM" | grep -E "^(# )?(${1})(=[yn]| is not set)$" | tail -n 1 || true)
+            case "$VAL" in
+              *=y) echo "1" ;;
+              *)   echo "0" ;;
+            esac
+          }
+          WRT_TOOLS_SIG="btf$(CACHE_FLAG 'CONFIG_KERNEL_DEBUG_INFO_BTF|CONFIG_DWARVES')-cc$(CACHE_FLAG 'CONFIG_CCACHE')"
+          WRT_CACHE_KEY="$WRT_CACHE_PREFIX-$WRT_HASH-$WRT_TOOLS_SIG"
           echo "WRT_HASH=$WRT_HASH" >> $GITHUB_ENV
-          echo "WRT_CACHE_KEY=$WRT_CACHE_PREFIX-$WRT_HASH" >> $GITHUB_ENV
-          echo "cache_key=$WRT_CACHE_PREFIX-$WRT_HASH" >> "$GITHUB_OUTPUT"
+          echo "WRT_TOOLS_SIG=$WRT_TOOLS_SIG" >> $GITHUB_ENV
+          echo "WRT_CACHE_KEY=$WRT_CACHE_KEY" >> $GITHUB_ENV
+          echo "cache_key=$WRT_CACHE_KEY" >> "$GITHUB_OUTPUT"
 
           # 如果不存在 defconfig 则直接结束工作流
           if [ ! -d "defconfig" ]; then
@@ -149,7 +168,9 @@ jobs:
         uses: actions/cache/restore@main
         with:
           key: ${{env.WRT_CACHE_KEY}}
-          restore-keys: ${{env.WRT_CACHE_PREFIX}}-
+          restore-keys: |
+            ${{env.WRT_CACHE_PREFIX}}-${{env.WRT_HASH}}-
+            ${{env.WRT_CACHE_PREFIX}}-
           path: |
             ./wrt/.ccache
             ./wrt/staging_dir/host*
