@@ -124,6 +124,24 @@ if [ "$HONK_ENABLED" -eq 1 ]; then
 	done
 	rm -rf ./package/_daeuniverse_tmp
 
+	echo "Patching honk for native-api + stock..."
+	# 移除 clash-api、jemalloc 与内置 doona UI，仅保留 ebpf,rprx,native-api
+	sed -i \
+		-e '/^if \[ ! -f "ci\/fetch-doona\.sh" \]; then$/,/^echo "honk: embedding the doona UI/d' \
+		-e 's/cargo build --release -p honk-core --features ebpf,native-ui --target "\${target}"/cargo build --release -p honk-core --no-default-features --features ebpf,rprx,native-api --target "${target}"/' \
+		-e "/^if ! grep -aq 'index\.html'/,/^echo \"honk: .*embedded doona UI\"$/d" \
+		./package/honk/build.sh
+	sed -i 's/^  TITLE:=.*/  TITLE:=eBPF transparent proxy engine (honk-core, native-api, stock)/' ./package/honk/Makefile
+	sed -i -e '/^    clash_api {$/,/^    }$/d' -e "s/ui: 'embedded'/ui: ''/" ./package/honk/files/config.dae
+	sed -i "s/ui: \\\\'embedded\\\\'/ui: \\\\'\\\\'/" ./package/luci-app-honk/htdocs/luci-static/resources/honk/nativeapi.js
+	grep -Fq -- '--no-default-features --features ebpf,rprx,native-api' ./package/honk/build.sh &&
+		! grep -Fq 'bash ci/fetch-doona.sh' ./package/honk/build.sh &&
+		! grep -Fq "grep -aq 'index.html'" ./package/honk/build.sh &&
+		! grep -Fq 'clash_api {' ./package/honk/files/config.dae &&
+		! grep -Fq "ui: 'embedded'" ./package/honk/files/config.dae &&
+		! grep -Fq "ui: \\'embedded\\'" ./package/luci-app-honk/htdocs/luci-static/resources/honk/nativeapi.js ||
+		{ echo "ERROR: honk native-api/stock patch check failed" >&2; exit 1; }
+
 	if [ "${WRT_TEST:-false}" != "true" ]; then
 		HONK_TAG=$(grep -oP '^HONK_GIT_TAG:=\$\(if \$\(HONK_GIT_TAG\),\$\(HONK_GIT_TAG\),\K[^)]+' ./package/honk/Makefile || true)
 		HONK_TAG=${HONK_TAG:-v0.1.0-beta.7}
