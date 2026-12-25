@@ -17,6 +17,22 @@ CFG_FILE="./package/base-files/files/bin/config_generate"
 sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG_FILE
 #修改默认主机名
 sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
+#修改默认时区与国内NTP服务器
+sed -i "s/timezone='GMT0'/timezone='CST-8'/g" "$CFG_FILE"
+sed -i "s/zonename='UTC'/zonename='Asia\/Shanghai'/g" "$CFG_FILE"
+sed -i "/^[[:space:]]*add_list system\.ntp\.server=/d" "$CFG_FILE"
+sed -i "/set system\.ntp\.enable_server='0'/a\\
+\t\tadd_list system.ntp.server='ntp.aliyun.com'\\
+\t\tadd_list system.ntp.server='ntp.tencent.com'\\
+\t\tadd_list system.ntp.server='ntp.ntsc.ac.cn'\\
+\t\tadd_list system.ntp.server='cn.pool.ntp.org'" "$CFG_FILE"
+grep -Fq "set system.@system[-1].timezone='CST-8'" "$CFG_FILE" &&
+	grep -Fq "set system.@system[-1].zonename='Asia/Shanghai'" "$CFG_FILE" &&
+	grep -Fq "add_list system.ntp.server='ntp.aliyun.com'" "$CFG_FILE" &&
+	grep -Fq "add_list system.ntp.server='ntp.tencent.com'" "$CFG_FILE" &&
+	grep -Fq "add_list system.ntp.server='ntp.ntsc.ac.cn'" "$CFG_FILE" &&
+	grep -Fq "add_list system.ntp.server='cn.pool.ntp.org'" "$CFG_FILE" ||
+	{ echo "ERROR: config_generate timezone/NTP patch check failed" >&2; exit 1; }
 
 #配置文件修改
 echo "CONFIG_PACKAGE_luci=y" >> ./.config
