@@ -40,6 +40,10 @@ on:
         required: false
         default: false
         type: boolean
+      WRT_HONK:
+        required: false
+        default: false
+        type: boolean
       WRT_FASTWG:
         required: false
         default: false
@@ -68,6 +72,7 @@ env:
   WRT_SOURCE: ${{inputs.WRT_SOURCE}}
   WRT_SINGGATE: ${{inputs.WRT_SINGGATE}}
   WRT_MIMOGATE: ${{inputs.WRT_MIMOGATE}}
+  WRT_HONK: ${{inputs.WRT_HONK}}
   WRT_FASTWG: ${{inputs.WRT_FASTWG}}
   WRT_FASTOVPN: ${{inputs.WRT_FASTOVPN}}
   WRT_PACKAGE: ${{inputs.WRT_PACKAGE}}
@@ -172,6 +177,11 @@ jobs:
             printf 'CONFIG_PACKAGE_luci-app-mimogate=%s\nCONFIG_PACKAGE_mihomo-meta=%s\n' \
               "$([ "${WRT_MIMOGATE:-false}" = "true" ] && echo y || echo n)" \
               "$([ "${WRT_MIMOGATE:-false}" = "true" ] && echo y || echo n)"
+            printf 'CONFIG_PACKAGE_honk=%s\nCONFIG_PACKAGE_vmlinux-btf-builtin=%s\nCONFIG_PACKAGE_luci-app-honk=%s\n' \
+              "$([ "${WRT_HONK:-false}" = "true" ] && echo y || echo n)" \
+              "$([ "${WRT_HONK:-false}" = "true" ] && echo y || echo n)" \
+              "$([ "${WRT_HONK:-false}" = "true" ] && echo y || echo n)"
+            [ "${WRT_HONK:-false}" = "true" ] && printf '# CONFIG_PACKAGE_vmlinux-btf is not set\n' || true
             printf 'CONFIG_PACKAGE_luci-app-fastwg=%s\n' \
               "$([ "${WRT_FASTWG:-false}" = "true" ] && echo y || echo n)"
             printf 'CONFIG_PACKAGE_luci-app-fastovpn=%s\n' \

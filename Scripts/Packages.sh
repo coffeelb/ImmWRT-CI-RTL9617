@@ -102,16 +102,20 @@ UPDATE_VERSION() {
 
 #按需引入官方 honk 源码包（仅提取 honk 相关目录，避免引入 vmlinux-btf/dae 冲突）
 HONK_ENABLED=0
-for CFG_FILE in "${GITHUB_WORKSPACE}/Config/${WRT_CONFIG}.txt" \
-                "${GITHUB_WORKSPACE}/Config/GENERAL.txt" \
-                "${GITHUB_WORKSPACE}/Config/PRIVATE.txt"; do
-	if [ -f "$CFG_FILE" ] && grep -Fqx 'CONFIG_PACKAGE_honk=y' "$CFG_FILE"; then
-		HONK_ENABLED=1
-		break
-	fi
-done
-if [ "$HONK_ENABLED" -eq 0 ] && printf '%b\n' "${WRT_PACKAGE:-}" | grep -Fqx 'CONFIG_PACKAGE_honk=y'; then
+if [ "${WRT_HONK:-false}" = "true" ]; then
 	HONK_ENABLED=1
+else
+	for CFG_FILE in "${GITHUB_WORKSPACE}/Config/${WRT_CONFIG}.txt" \
+	                "${GITHUB_WORKSPACE}/Config/GENERAL.txt" \
+	                "${GITHUB_WORKSPACE}/Config/PRIVATE.txt"; do
+		if [ -f "$CFG_FILE" ] && grep -Fqx 'CONFIG_PACKAGE_honk=y' "$CFG_FILE"; then
+			HONK_ENABLED=1
+			break
+		fi
+	done
+	if [ "$HONK_ENABLED" -eq 0 ] && printf '%b\n' "${WRT_PACKAGE:-}" | grep -Fqx 'CONFIG_PACKAGE_honk=y'; then
+		HONK_ENABLED=1
+	fi
 fi
 if [ "$HONK_ENABLED" -eq 1 ]; then
 	echo " "

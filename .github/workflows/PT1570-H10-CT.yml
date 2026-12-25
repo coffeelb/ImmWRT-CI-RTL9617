@@ -20,6 +20,11 @@ on:
         default: false
         required: false
         type: boolean
+      HONK:
+        description: '包含 honk（honk + luci-app-honk + vmlinux-btf-builtin）'
+        default: false
+        required: false
+        type: boolean
       FASTWG:
         description: '包含 fastwg（luci-app-fastwg）'
         default: false
@@ -80,6 +85,7 @@ jobs:
       #可选插件
       WRT_SINGGATE: ${{inputs.SINGGATE || false}}
       WRT_MIMOGATE: ${{inputs.MIMOGATE || false}}
+      WRT_HONK: ${{inputs.HONK || false}}
       WRT_FASTWG: ${{inputs.FASTWG || false}}
       WRT_FASTOVPN: ${{inputs.FASTOVPN || false}}
       #插件调整

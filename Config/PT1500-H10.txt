@@ -5,8 +5,3 @@ CONFIG_TARGET_ROOTFS_SQUASHFS=y
 CONFIG_TARGET_ROOTFS_INITRAMFS=y
 CONFIG_PACKAGE_luci-app-rtl9617c-fxs=y
 CONFIG_PACKAGE_rtl9617c-fxs-h248=y
-#HONK 官方源码构建（内核 BTF 与依赖见 GENERAL.txt）
-CONFIG_PACKAGE_honk=y
-CONFIG_PACKAGE_vmlinux-btf-builtin=y
-# CONFIG_PACKAGE_vmlinux-btf is not set
-CONFIG_PACKAGE_luci-app-honk=y
