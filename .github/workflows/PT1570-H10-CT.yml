@@ -10,6 +10,26 @@ on:
   #手动编译
   workflow_dispatch:
     inputs:
+      SINGGATE:
+        description: '包含 singgate（luci-app-singgate + sing-box）'
+        default: false
+        required: false
+        type: boolean
+      MIMOGATE:
+        description: '包含 mimogate（luci-app-mimogate + mihomo-meta）'
+        default: false
+        required: false
+        type: boolean
+      FASTWG:
+        description: '包含 fastwg（luci-app-fastwg）'
+        default: false
+        required: false
+        type: boolean
+      FASTOVPN:
+        description: '包含 fastovpn（luci-app-fastovpn）'
+        default: false
+        required: false
+        type: boolean
       PACKAGE:
         description: '手动调整插件包，多个请用\n符号隔开。'
         required: false
@@ -57,6 +77,11 @@ jobs:
       WRT_BRANCH: ${{matrix.REPO_INFO.BRANCH}}
       #源码名称
       WRT_SOURCE: ${{matrix.REPO_INFO.SOURCE}}
+      #可选插件
+      WRT_SINGGATE: ${{inputs.SINGGATE || false}}
+      WRT_MIMOGATE: ${{inputs.MIMOGATE || false}}
+      WRT_FASTWG: ${{inputs.FASTWG || false}}
+      WRT_FASTOVPN: ${{inputs.FASTOVPN || false}}
       #插件调整
       WRT_PACKAGE: ${{inputs.PACKAGE}}
       #仅输出配置文件

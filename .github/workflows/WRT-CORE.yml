@@ -32,6 +32,22 @@ on:
       WRT_SOURCE:
         required: true
         type: string
+      WRT_SINGGATE:
+        required: false
+        default: false
+        type: boolean
+      WRT_MIMOGATE:
+        required: false
+        default: false
+        type: boolean
+      WRT_FASTWG:
+        required: false
+        default: false
+        type: boolean
+      WRT_FASTOVPN:
+        required: false
+        default: false
+        type: boolean
       WRT_PACKAGE:
         required: false
         type: string
@@ -50,6 +66,10 @@ env:
   WRT_REPO: ${{inputs.WRT_REPO}}
   WRT_BRANCH: ${{inputs.WRT_BRANCH}}
   WRT_SOURCE: ${{inputs.WRT_SOURCE}}
+  WRT_SINGGATE: ${{inputs.WRT_SINGGATE}}
+  WRT_MIMOGATE: ${{inputs.WRT_MIMOGATE}}
+  WRT_FASTWG: ${{inputs.WRT_FASTWG}}
+  WRT_FASTOVPN: ${{inputs.WRT_FASTOVPN}}
   WRT_PACKAGE: ${{inputs.WRT_PACKAGE}}
   WRT_TEST: ${{inputs.WRT_TEST}}
 
@@ -146,6 +166,16 @@ jobs:
               cat "$GITHUB_WORKSPACE/Config/GENERAL.txt" 2>/dev/null || true
             fi
             [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ] && cat "$GITHUB_WORKSPACE/Config/PRIVATE.txt" || true
+            printf 'CONFIG_PACKAGE_luci-app-singgate=%s\nCONFIG_PACKAGE_sing-box=%s\n' \
+              "$([ "${WRT_SINGGATE:-false}" = "true" ] && echo y || echo n)" \
+              "$([ "${WRT_SINGGATE:-false}" = "true" ] && echo y || echo n)"
+            printf 'CONFIG_PACKAGE_luci-app-mimogate=%s\nCONFIG_PACKAGE_mihomo-meta=%s\n' \
+              "$([ "${WRT_MIMOGATE:-false}" = "true" ] && echo y || echo n)" \
+              "$([ "${WRT_MIMOGATE:-false}" = "true" ] && echo y || echo n)"
+            printf 'CONFIG_PACKAGE_luci-app-fastwg=%s\n' \
+              "$([ "${WRT_FASTWG:-false}" = "true" ] && echo y || echo n)"
+            printf 'CONFIG_PACKAGE_luci-app-fastovpn=%s\n' \
+              "$([ "${WRT_FASTOVPN:-false}" = "true" ] && echo y || echo n)"
             printf '%b\n' "${WRT_PACKAGE:-}"
           )
           CACHE_FLAG() {

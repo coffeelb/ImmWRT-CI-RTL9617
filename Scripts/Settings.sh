@@ -47,6 +47,32 @@ if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
 	cat $GITHUB_WORKSPACE/Config/PRIVATE.txt >> ./.config
 fi
 
+#可选插件开关（来自 workflow_dispatch 勾选框）
+if [ "${WRT_SINGGATE:-false}" = "true" ]; then
+	echo "CONFIG_PACKAGE_luci-app-singgate=y" >> ./.config
+	echo "CONFIG_PACKAGE_sing-box=y" >> ./.config
+else
+	echo "CONFIG_PACKAGE_luci-app-singgate=n" >> ./.config
+	echo "CONFIG_PACKAGE_sing-box=n" >> ./.config
+fi
+if [ "${WRT_MIMOGATE:-false}" = "true" ]; then
+	echo "CONFIG_PACKAGE_luci-app-mimogate=y" >> ./.config
+	echo "CONFIG_PACKAGE_mihomo-meta=y" >> ./.config
+else
+	echo "CONFIG_PACKAGE_luci-app-mimogate=n" >> ./.config
+	echo "CONFIG_PACKAGE_mihomo-meta=n" >> ./.config
+fi
+if [ "${WRT_FASTWG:-false}" = "true" ]; then
+	echo "CONFIG_PACKAGE_luci-app-fastwg=y" >> ./.config
+else
+	echo "CONFIG_PACKAGE_luci-app-fastwg=n" >> ./.config
+fi
+if [ "${WRT_FASTOVPN:-false}" = "true" ]; then
+	echo "CONFIG_PACKAGE_luci-app-fastovpn=y" >> ./.config
+else
+	echo "CONFIG_PACKAGE_luci-app-fastovpn=n" >> ./.config
+fi
+
 #手动调整的插件
 if [ -n "$WRT_PACKAGE" ]; then
 	echo -e "$WRT_PACKAGE" >> ./.config
