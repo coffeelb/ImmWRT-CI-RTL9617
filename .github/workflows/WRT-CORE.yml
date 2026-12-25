@@ -58,8 +58,14 @@ jobs:
     name: ${{inputs.WRT_SOURCE}}
     runs-on: ubuntu-24.04
     outputs:
-      cache_prefix: ${{steps.initialize-values.outputs.cache_prefix}}
-      cache_key: ${{steps.clone-code.outputs.cache_key}}
+      tools_cache_prefix: ${{steps.initialize-values.outputs.tools_cache_prefix}}
+      tools_cache_key: ${{steps.clone-code.outputs.tools_cache_key}}
+      ccache_enabled: ${{steps.clone-code.outputs.ccache_enabled}}
+      ccache_model_prefix: ${{steps.initialize-values.outputs.ccache_model_prefix}}
+      ccache_key: ${{steps.clone-code.outputs.ccache_key}}
+      honk_enabled: ${{steps.honk-meta.outputs.enabled}}
+      honk_cache_prefix: ${{steps.honk-meta.outputs.cache_prefix}}
+      honk_cache_key: ${{steps.honk-meta.outputs.cache_key}}
     steps:
       - name: Checkout Projects
         uses: actions/checkout@main
@@ -99,7 +105,11 @@ jobs:
           WRT_CACHE_SOURCE=${WRT_SOURCE//\//-}
           WRT_CACHE_BRANCH=${WRT_BRANCH//\//-}
           WRT_CACHE_TARGET="$WRT_TARGET-$WRT_SUBTARGET"
+          WRT_CACHE_CONFIG=${WRT_CONFIG//\//-}
           WRT_CACHE_PREFIX="wrt-$WRT_CACHE_OS-$WRT_CACHE_SOURCE-$WRT_CACHE_BRANCH-$WRT_CACHE_TARGET"
+          WRT_TOOLS_CACHE_PREFIX="wrt-tools-$WRT_CACHE_OS-$WRT_CACHE_SOURCE-$WRT_CACHE_BRANCH-$WRT_CACHE_TARGET"
+          WRT_CCACHE_SHARED_PREFIX="wrt-ccache-$WRT_CACHE_OS-$WRT_CACHE_SOURCE-$WRT_CACHE_BRANCH-$WRT_CACHE_TARGET-cfg-"
+          WRT_CCACHE_MODEL_PREFIX="${WRT_CCACHE_SHARED_PREFIX}${WRT_CACHE_CONFIG}--"
           WRT_WIFI=$(grep -oE 'WIFI-(YES|NO)$' <<< "${WRT_CONFIG^^}" || true); WRT_WIFI=${WRT_WIFI:-none}
 
           {
@@ -108,6 +118,9 @@ jobs:
             echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")"
             echo "WRT_CACHE_OS=$WRT_CACHE_OS"
             echo "WRT_CACHE_PREFIX=$WRT_CACHE_PREFIX"
+            echo "WRT_TOOLS_CACHE_PREFIX=$WRT_TOOLS_CACHE_PREFIX"
+            echo "WRT_CCACHE_SHARED_PREFIX=$WRT_CCACHE_SHARED_PREFIX"
+            echo "WRT_CCACHE_MODEL_PREFIX=$WRT_CCACHE_MODEL_PREFIX"
             echo "WRT_CACHE_TARGET=$WRT_CACHE_TARGET"
             echo "WRT_SUBTARGET=$WRT_SUBTARGET"
             echo "WRT_TARGET=$WRT_TARGET"
@@ -115,7 +128,10 @@ jobs:
             echo "WRT_KVER=none"
             echo "WRT_LIST=none"
           } >> "$GITHUB_ENV"
-          echo "cache_prefix=$WRT_CACHE_PREFIX" >> "$GITHUB_OUTPUT"
+          {
+            echo "tools_cache_prefix=$WRT_TOOLS_CACHE_PREFIX"
+            echo "ccache_model_prefix=$WRT_CCACHE_MODEL_PREFIX"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Clone Code
         id: clone-code
@@ -140,12 +156,27 @@ jobs:
               *)   echo "0" ;;
             esac
           }
-          WRT_TOOLS_SIG="btf$(CACHE_FLAG 'CONFIG_KERNEL_DEBUG_INFO_BTF|CONFIG_DWARVES')-cc$(CACHE_FLAG 'CONFIG_CCACHE')"
-          WRT_CACHE_KEY="$WRT_CACHE_PREFIX-$WRT_HASH-$WRT_TOOLS_SIG"
-          echo "WRT_HASH=$WRT_HASH" >> $GITHUB_ENV
-          echo "WRT_TOOLS_SIG=$WRT_TOOLS_SIG" >> $GITHUB_ENV
-          echo "WRT_CACHE_KEY=$WRT_CACHE_KEY" >> $GITHUB_ENV
-          echo "cache_key=$WRT_CACHE_KEY" >> "$GITHUB_OUTPUT"
+          WRT_CCACHE_ENABLED=$(CACHE_FLAG 'CONFIG_CCACHE')
+          WRT_TOOLS_SIG="btf$(CACHE_FLAG 'CONFIG_KERNEL_DEBUG_INFO_BTF|CONFIG_DWARVES')-cc${WRT_CCACHE_ENABLED}"
+          WRT_TOOLS_CACHE_KEY="$WRT_TOOLS_CACHE_PREFIX-$WRT_HASH-$WRT_TOOLS_SIG"
+          WRT_CCACHE_CFG_HASH=$(
+            printf '%s\n' "$CACHE_CFG_STREAM" |
+              grep -E '^(CONFIG_[^=]+=.+|# CONFIG_[^ ]+ is not set)$' |
+              sha256sum | cut -c1-12
+          )
+          WRT_CCACHE_KEY="${WRT_CCACHE_MODEL_PREFIX}${WRT_HASH}-${WRT_CCACHE_CFG_HASH}"
+          {
+            echo "WRT_HASH=$WRT_HASH"
+            echo "WRT_CCACHE_ENABLED=$WRT_CCACHE_ENABLED"
+            echo "WRT_TOOLS_SIG=$WRT_TOOLS_SIG"
+            echo "WRT_TOOLS_CACHE_KEY=$WRT_TOOLS_CACHE_KEY"
+            echo "WRT_CCACHE_KEY=$WRT_CCACHE_KEY"
+          } >> "$GITHUB_ENV"
+          {
+            echo "tools_cache_key=$WRT_TOOLS_CACHE_KEY"
+            echo "ccache_enabled=$WRT_CCACHE_ENABLED"
+            echo "ccache_key=$WRT_CCACHE_KEY"
+          } >> "$GITHUB_OUTPUT"
 
           # 如果不存在 defconfig 则直接结束工作流
           if [ ! -d "defconfig" ]; then
@@ -163,29 +194,44 @@ jobs:
         run: |
           find ./ -maxdepth 3 -type f -iregex ".*\(txt\|sh\)$" -exec dos2unix {} \; -exec chmod +x {} \;
 
-      - name: Restore Build Cache
-        id: cache-restore
+      - name: Restore Toolchain Cache
+        id: tools-cache-restore
         if: ${{ !inputs.WRT_TEST }}
         uses: actions/cache/restore@main
         with:
-          key: ${{env.WRT_CACHE_KEY}}
+          key: ${{env.WRT_TOOLS_CACHE_KEY}}
           restore-keys: |
+            ${{env.WRT_TOOLS_CACHE_PREFIX}}-${{env.WRT_HASH}}-
+            ${{env.WRT_TOOLS_CACHE_PREFIX}}-
             ${{env.WRT_CACHE_PREFIX}}-${{env.WRT_HASH}}-
             ${{env.WRT_CACHE_PREFIX}}-
           path: |
-            ./wrt/.ccache
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
+      - name: Restore Model ccache
+        id: ccache-restore
+        if: ${{ !inputs.WRT_TEST && env.WRT_CCACHE_ENABLED == '1' }}
+        uses: actions/cache/restore@main
+        with:
+          key: ${{env.WRT_CCACHE_KEY}}
+          restore-keys: |
+            ${{env.WRT_CCACHE_MODEL_PREFIX}}${{env.WRT_HASH}}-
+            ${{env.WRT_CCACHE_MODEL_PREFIX}}
+            ${{env.WRT_CCACHE_SHARED_PREFIX}}
+          path: |
+            ./wrt/.ccache
+
       - name: Prepare Restored Build Cache
-        if: ${{ !inputs.WRT_TEST && steps.cache-restore.outputs.cache-matched-key != '' }}
+        if: ${{ !inputs.WRT_TEST && steps.tools-cache-restore.outputs.cache-matched-key != '' }}
         run: |
           find "./wrt/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r DIR; do
             find "$DIR" -type f -exec touch {} +
           done
           mkdir -p ./wrt/tmp
           echo "1" > ./wrt/tmp/.build
-          echo "restored build cache: ${{steps.cache-restore.outputs.cache-matched-key}}"
+          echo "restored toolchain cache: ${{steps.tools-cache-restore.outputs.cache-matched-key}}"
+          echo "restored model ccache: ${{steps.ccache-restore.outputs.cache-matched-key}}"
 
       - name: Update Feeds
         run: |
@@ -231,7 +277,7 @@ jobs:
 
           $GITHUB_WORKSPACE/.github/scripts/prepare-rust.sh
 
-      - name: Prepare Honk Rust Toolchain
+      - name: Prepare Honk Cache Metadata
         id: honk-meta
         if: ${{ !inputs.WRT_TEST }}
         run: |
@@ -239,9 +285,52 @@ jobs:
           cd ./wrt/
           if ! grep -Fqx 'CONFIG_PACKAGE_honk=y' .config; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "honk is not enabled; skipping honk toolchain setup"
+            echo "honk is not enabled; skipping honk setup"
             exit 0
           fi
+
+          HONK_TOOLCHAIN_HASH=$({
+            grep -E '^CONFIG_(ARCH|TARGET_ARCH_PACKAGES|CPU_TYPE|GCC_VERSION|BINUTILS_VERSION|LIBC)=' .config | LC_ALL=C sort
+            git rev-parse \
+              HEAD:toolchain/gcc \
+              HEAD:toolchain/musl \
+              HEAD:toolchain/binutils \
+              HEAD:toolchain/fortify-headers \
+              HEAD:toolchain/kernel-headers
+          } | sha256sum | cut -c1-12)
+
+          cd ./package/honk/src
+          STABLE=$(grep -oP '^channel\s*=\s*"\K[^"]+' rust-toolchain.toml)
+          EBPF_NIGHTLY=$(grep -oP '^channel\s*=\s*"\K[^"]+' crates/honk-ebpf/rust-toolchain.toml)
+          HONK_COMMIT=$(git rev-parse HEAD)
+          HONK_RECIPE_HASH=$(sha256sum ../Makefile ../build.sh ../ci-build.sh .github/ci/pins.env | sha256sum | cut -c1-12)
+          HONK_CACHE_PREFIX="honk-bin-${WRT_CACHE_OS}-${WRT_CACHE_TARGET}"
+          HONK_CACHE_KEY="${HONK_CACHE_PREFIX}-${HONK_COMMIT}-${STABLE}-${EBPF_NIGHTLY}-${HONK_RECIPE_HASH}-${HONK_TOOLCHAIN_HASH}"
+          {
+            echo "enabled=true"
+            echo "stable=$STABLE"
+            echo "ebpf_nightly=$EBPF_NIGHTLY"
+            echo "cache_prefix=$HONK_CACHE_PREFIX"
+            echo "cache_key=$HONK_CACHE_KEY"
+          } >> "$GITHUB_OUTPUT"
+          echo "Honk Rust stable: $STABLE"
+          echo "Honk eBPF nightly: $EBPF_NIGHTLY"
+          echo "Honk binary cache key: $HONK_CACHE_KEY"
+
+      - name: Restore Honk Binary Cache
+        id: honk-cache-restore
+        if: ${{ !inputs.WRT_TEST && steps.honk-meta.outputs.enabled == 'true' }}
+        uses: actions/cache/restore@main
+        with:
+          key: ${{steps.honk-meta.outputs.cache_key}}
+          path: |
+            ./wrt/.honk-bin-cache
+
+      - name: Prepare Honk Rust Toolchain
+        if: ${{ !inputs.WRT_TEST && steps.honk-meta.outputs.enabled == 'true' && steps.honk-cache-restore.outputs.cache-hit != 'true' }}
+        run: |
+          set -euo pipefail
+          cd ./wrt/package/honk/src
 
           RUSTUP_BIN=$(command -v rustup || true)
           if [ -z "$RUSTUP_BIN" ]; then
@@ -257,12 +346,8 @@ jobs:
           export PATH="$RUSTUP_DIR:$PATH"
           echo "$RUSTUP_DIR" >> "$GITHUB_PATH"
 
-          cd ./package/honk/src
-          STABLE=$(grep -oP '^channel\s*=\s*"\K[^"]+' rust-toolchain.toml)
-          EBPF_NIGHTLY=$(grep -oP '^channel\s*=\s*"\K[^"]+' crates/honk-ebpf/rust-toolchain.toml)
-          echo "Honk Rust stable: $STABLE"
-          echo "Honk eBPF nightly: $EBPF_NIGHTLY"
-
+          STABLE="${{steps.honk-meta.outputs.stable}}"
+          EBPF_NIGHTLY="${{steps.honk-meta.outputs.ebpf_nightly}}"
           rustup toolchain install "$STABLE" --profile minimal --target aarch64-unknown-linux-musl
           rustup toolchain install "$EBPF_NIGHTLY" --profile minimal --component rust-src --component llvm-tools
 
@@ -277,36 +362,6 @@ jobs:
           rm -f "$TMP_BL"
           echo "$CARGO_BIN" >> "$GITHUB_PATH"
           "$CARGO_BIN/bpf-linker" --version
-
-          HONK_COMMIT=$(git rev-parse HEAD)
-          HONK_RECIPE_HASH=$(sha256sum ../Makefile ../build.sh | sha256sum | cut -c1-12)
-          HONK_CACHE_PREFIX="honk-cargo-${WRT_CACHE_OS}-${WRT_CACHE_TARGET}"
-          HONK_CACHE_KEY="${HONK_CACHE_PREFIX}-${HONK_COMMIT}-${STABLE}-${EBPF_NIGHTLY}-${HONK_RECIPE_HASH}"
-          {
-            echo "enabled=true"
-            echo "honk_commit=$HONK_COMMIT"
-            echo "cache_prefix=$HONK_CACHE_PREFIX"
-            echo "cache_key=$HONK_CACHE_KEY"
-          } >> "$GITHUB_OUTPUT"
-          echo "Honk cache key: $HONK_CACHE_KEY"
-
-      - name: Restore Honk Cargo Cache
-        id: honk-cache-restore
-        if: ${{ !inputs.WRT_TEST && steps.honk-meta.outputs.enabled == 'true' }}
-        uses: actions/cache/restore@main
-        with:
-          key: ${{steps.honk-meta.outputs.cache_key}}
-          restore-keys: |
-            ${{steps.honk-meta.outputs.cache_prefix}}-${{steps.honk-meta.outputs.honk_commit}}-
-            ${{steps.honk-meta.outputs.cache_prefix}}-
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/src
-            ~/.cargo/git/db
-            ~/.cargo/git/checkouts
-            ./wrt/.honk-cargo-target
-            ./wrt/.honk-ebpf-target
 
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}
@@ -341,29 +396,30 @@ jobs:
           path: ./build-reports/
           retention-days: 7
 
-      - name: Save Build Cache
-        if: ${{ !inputs.WRT_TEST && success() && steps.cache-restore.outputs.cache-hit != 'true' }}
+      - name: Save Toolchain Cache
+        if: ${{ !inputs.WRT_TEST && success() && steps.tools-cache-restore.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@main
         with:
-          key: ${{env.WRT_CACHE_KEY}}
+          key: ${{env.WRT_TOOLS_CACHE_KEY}}
           path: |
-            ./wrt/.ccache
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
-      - name: Save Honk Cargo Cache
+      - name: Save Model ccache
+        if: ${{ !inputs.WRT_TEST && success() && env.WRT_CCACHE_ENABLED == '1' && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@main
+        with:
+          key: ${{env.WRT_CCACHE_KEY}}
+          path: |
+            ./wrt/.ccache
+
+      - name: Save Honk Binary Cache
         if: ${{ !inputs.WRT_TEST && success() && steps.honk-meta.outputs.enabled == 'true' && steps.honk-cache-restore.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@main
         with:
           key: ${{steps.honk-meta.outputs.cache_key}}
           path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/src
-            ~/.cargo/git/db
-            ~/.cargo/git/checkouts
-            ./wrt/.honk-cargo-target
-            ./wrt/.honk-ebpf-target
+            ./wrt/.honk-bin-cache
 
       - name: Machine Information
         run: |
@@ -433,36 +489,57 @@ jobs:
     if: ${{ !inputs.WRT_TEST && needs.core.result == 'success' }}
     runs-on: ubuntu-latest
     concurrency:
-      group: wrt-cache-rollover-${{github.ref}}-${{needs.core.outputs.cache_prefix}}
+      group: wrt-cache-rollover-${{github.ref}}-${{needs.core.outputs.tools_cache_prefix}}
       cancel-in-progress: false
     env:
       GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
       GH_REPO: ${{github.repository}}
-      WRT_CACHE_PREFIX: ${{needs.core.outputs.cache_prefix}}
-      WRT_CACHE_KEY: ${{needs.core.outputs.cache_key}}
+      WRT_TOOLS_CACHE_PREFIX: ${{needs.core.outputs.tools_cache_prefix}}
+      WRT_TOOLS_CACHE_KEY: ${{needs.core.outputs.tools_cache_key}}
+      WRT_CCACHE_ENABLED: ${{needs.core.outputs.ccache_enabled}}
+      WRT_CCACHE_MODEL_PREFIX: ${{needs.core.outputs.ccache_model_prefix}}
+      WRT_CCACHE_KEY: ${{needs.core.outputs.ccache_key}}
+      HONK_ENABLED: ${{needs.core.outputs.honk_enabled}}
+      HONK_CACHE_PREFIX: ${{needs.core.outputs.honk_cache_prefix}}
+      HONK_CACHE_KEY: ${{needs.core.outputs.honk_cache_key}}
     steps:
       - name: Roll Build Cache
         run: |
           set -euo pipefail
 
-          CURRENT_CACHE_KEYS=$(gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_KEY" --ref "$GITHUB_REF" --limit 100 --json key --jq '.[].key')
-          CURRENT_CACHE_FOUND=0
-          while IFS= read -r CACHE_KEY; do
-            if [ "$CACHE_KEY" = "$WRT_CACHE_KEY" ]; then
-              CURRENT_CACHE_FOUND=1
-              break
+          roll_cache() {
+            local PREFIX=$1
+            local CURRENT_KEY=$2
+            local LABEL=$3
+            [ -n "$PREFIX" ] && [ -n "$CURRENT_KEY" ] || return 0
+
+            local CURRENT_CACHE_KEYS CURRENT_CACHE_FOUND=0 CACHE_KEY CACHE_ID
+            CURRENT_CACHE_KEYS=$(gh cache list --repo "$GH_REPO" --key "$CURRENT_KEY" --ref "$GITHUB_REF" --limit 100 --json key --jq '.[].key')
+            while IFS= read -r CACHE_KEY; do
+              if [ "$CACHE_KEY" = "$CURRENT_KEY" ]; then
+                CURRENT_CACHE_FOUND=1
+                break
+              fi
+            done <<< "$CURRENT_CACHE_KEYS"
+
+            if [ "$CURRENT_CACHE_FOUND" -ne 1 ]; then
+              echo "skip ${LABEL} rollover: current cache is not available yet ($CURRENT_KEY)"
+              return 0
             fi
-          done <<< "$CURRENT_CACHE_KEYS"
 
-          if [ "$CURRENT_CACHE_FOUND" -ne 1 ]; then
-            echo "skip cache rollover: current cache is not available yet"
-            exit 0
+            gh cache list --repo "$GH_REPO" --key "$PREFIX" --ref "$GITHUB_REF" --limit 100 --json id,key --jq '.[] | [.id, .key] | @tsv' |
+              while IFS=$'\t' read -r CACHE_ID CACHE_KEY; do
+                [ -n "$CACHE_ID" ] || continue
+                [ "$CACHE_KEY" = "$CURRENT_KEY" ] && continue
+                gh cache delete "$CACHE_ID" --repo "$GH_REPO" ||
+                  echo "warning: failed to delete ${LABEL} cache $CACHE_ID ($CACHE_KEY)"
+              done
+          }
+
+          roll_cache "${WRT_TOOLS_CACHE_PREFIX}-" "$WRT_TOOLS_CACHE_KEY" "toolchain"
+          if [ "$WRT_CCACHE_ENABLED" = "1" ]; then
+            roll_cache "$WRT_CCACHE_MODEL_PREFIX" "$WRT_CCACHE_KEY" "ccache"
           fi
-
-          gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_PREFIX-" --ref "$GITHUB_REF" --limit 100 --json id,key --jq '.[] | [.id, .key] | @tsv' |
-            while IFS=$'\t' read -r CACHE_ID CACHE_KEY; do
-              [ -n "$CACHE_ID" ] || continue
-              [ "$CACHE_KEY" = "$WRT_CACHE_KEY" ] && continue
-              gh cache delete "$CACHE_ID" --repo "$GH_REPO" ||
-                echo "warning: failed to delete cache $CACHE_ID ($CACHE_KEY)"
-            done
+          if [ "$HONK_ENABLED" = "true" ]; then
+            roll_cache "${HONK_CACHE_PREFIX}-" "$HONK_CACHE_KEY" "honk"
+          fi

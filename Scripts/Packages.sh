@@ -130,9 +130,13 @@ if [ "$HONK_ENABLED" -eq 1 ]; then
 	sed -i 's/cargo build --release -p honk-core --features ebpf,native-ui --target "\${target}"/cargo build --release -p honk-core --no-default-features --features ebpf,rprx,native-ui --target "${target}"/' ./package/honk/build.sh
 	sed -i 's/^  TITLE:=.*/  TITLE:=eBPF transparent proxy engine (honk-core, native-ui, stock)/' ./package/honk/Makefile
 	sed -i '/^    clash_api {$/,/^    }$/d' ./package/honk/files/config.dae
+	cp -f "${GITHUB_WORKSPACE}/.github/scripts/honk-build-wrapper.sh" ./package/honk/ci-build.sh
+	chmod +x ./package/honk/ci-build.sh
+	sed -i 's|sh "\$(PKG_DIR)/build\.sh"|HONK_BIN_CACHE="$(TOPDIR)/.honk-bin-cache/honk-core" sh "$(PKG_DIR)/ci-build.sh"|' ./package/honk/Makefile
 	grep -Fq -- '--no-default-features --features ebpf,rprx,native-ui' ./package/honk/build.sh &&
 		grep -Fq 'bash ci/fetch-doona.sh' ./package/honk/build.sh &&
 		grep -Fq "grep -aq 'index.html'" ./package/honk/build.sh &&
+		grep -Fq 'HONK_BIN_CACHE="$(TOPDIR)/.honk-bin-cache/honk-core" sh "$(PKG_DIR)/ci-build.sh"' ./package/honk/Makefile &&
 		! grep -Fq 'clash_api {' ./package/honk/files/config.dae &&
 		grep -Fq "ui: 'embedded'" ./package/honk/files/config.dae ||
 		{ echo "ERROR: honk native-ui/stock patch check failed" >&2; exit 1; }
@@ -143,12 +147,6 @@ if [ "$HONK_ENABLED" -eq 1 ]; then
 		echo "Cloning daeuniverse/honk tag: $HONK_TAG"
 		git clone --depth=1 --single-branch --branch "$HONK_TAG" \
 			"https://github.com/daeuniverse/honk.git" ./package/honk/src
-		HONK_CARGO_TARGET="$(realpath -m "$PWD/.honk-cargo-target")"
-		HONK_EBPF_TARGET="$(realpath -m "$PWD/.honk-ebpf-target")"
-		mkdir -p "$HONK_CARGO_TARGET" "$HONK_EBPF_TARGET"
-		rm -rf ./package/honk/src/target ./package/honk/src/crates/honk-ebpf/target
-		ln -s "$HONK_CARGO_TARGET" ./package/honk/src/target
-		ln -s "$HONK_EBPF_TARGET" ./package/honk/src/crates/honk-ebpf/target
 	fi
 fi
 
