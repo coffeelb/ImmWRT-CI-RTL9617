@@ -123,7 +123,7 @@ if [ "$HONK_ENABLED" -eq 1 ]; then
 	rm -rf ./package/_daeuniverse_tmp
 	git clone --depth=1 --single-branch --branch main \
 		"https://github.com/daeuniverse/openwrt-packages.git" ./package/_daeuniverse_tmp
-	for D in honk luci-app-honk luci-lib-daeuniverse vmlinux-btf-builtin; do
+	for D in honk honk-geodata luci-app-honk luci-lib-daeuniverse vmlinux-btf-builtin; do
 		rm -rf "./package/$D"
 		cp -rf "./package/_daeuniverse_tmp/$D" "./package/$D"
 	done
