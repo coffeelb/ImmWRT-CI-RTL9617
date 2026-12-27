@@ -9,8 +9,10 @@ find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "/attendeds
 find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "s/luci-theme-bootstrap/luci-theme-$WRT_THEME/g" {} +
 #修改immortalwrt.lan关联IP
 find ./feeds/luci/modules/luci-mod-system/ -type f -name "flash.js" -exec sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" {} +
-#添加编译日期标识
-find ./feeds/luci/modules/luci-mod-status/ -type f -name "10_system.js" -exec sed -i "s/(\(luciversion || ''\))/(\1) + (' \/ $WRT_MARK-$WRT_DATE')/g" {} +
+#添加编译日期标识（仅显示到分钟，保留 Release 文件名与 tag 的秒数）
+WRT_DISPLAY_DATE="$WRT_DATE"
+[[ "$WRT_DISPLAY_DATE" =~ ^([0-9]{2}\.[0-9]{2}\.[0-9]{2}-[0-9]{2}\.[0-9]{2})\.[0-9]{2}$ ]] && WRT_DISPLAY_DATE="${BASH_REMATCH[1]}"
+find ./feeds/luci/modules/luci-mod-status/ -type f -name "10_system.js" -exec sed -i "s/(\(luciversion || ''\))/(\1) + (' \/ $WRT_MARK-$WRT_DISPLAY_DATE')/g" {} +
 
 CFG_FILE="./package/base-files/files/bin/config_generate"
 #修改默认IP地址

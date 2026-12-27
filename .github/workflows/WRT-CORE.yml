@@ -139,7 +139,7 @@ jobs:
 
           {
             echo "WRT_INFO=${WRT_SOURCE%%/*}"
-            echo "WRT_MARK=CAPTAIN"
+            echo "WRT_MARK=CAPT"
             echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")"
             echo "WRT_CACHE_OS=$WRT_CACHE_OS"
             echo "WRT_CACHE_PREFIX=$WRT_CACHE_PREFIX"
