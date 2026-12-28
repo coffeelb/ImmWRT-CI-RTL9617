@@ -100,7 +100,7 @@ UPDATE_VERSION() {
 #UPDATE_VERSION "软件包名" "测试版，true，可选，默认为否"
 #UPDATE_VERSION "sing-box"
 
-#按需引入官方 honk 源码包（仅提取 honk 相关目录，避免引入 vmlinux-btf/dae 冲突）
+#按需引入官方 honk 或自维护 HonkGate 源码包（两者互斥，避免 honk-geodata / vmlinux-btf-builtin 冲突）
 HONK_ENABLED=0
 if [ "${WRT_HONK:-false}" = "true" ]; then
 	HONK_ENABLED=1
@@ -117,6 +117,29 @@ else
 		HONK_ENABLED=1
 	fi
 fi
+
+HONKGATE_ENABLED=0
+if [ "${WRT_HONKGATE:-false}" = "true" ]; then
+	HONKGATE_ENABLED=1
+else
+	for CFG_FILE in "${GITHUB_WORKSPACE}/Config/${WRT_CONFIG}.txt" \
+	                "${GITHUB_WORKSPACE}/Config/GENERAL.txt" \
+	                "${GITHUB_WORKSPACE}/Config/PRIVATE.txt"; do
+		if [ -f "$CFG_FILE" ] && grep -Eq '^(CONFIG_PACKAGE_honk-core|CONFIG_PACKAGE_luci-app-honkgate)=y$' "$CFG_FILE"; then
+			HONKGATE_ENABLED=1
+			break
+		fi
+	done
+	if [ "$HONKGATE_ENABLED" -eq 0 ] && printf '%b\n' "${WRT_PACKAGE:-}" | grep -Eq '^(CONFIG_PACKAGE_honk-core|CONFIG_PACKAGE_luci-app-honkgate)=y$'; then
+		HONKGATE_ENABLED=1
+	fi
+fi
+
+if [ "$HONK_ENABLED" -eq 1 ] && [ "$HONKGATE_ENABLED" -eq 1 ]; then
+	echo "ERROR: honk and honkgate cannot be enabled simultaneously" >&2
+	exit 1
+fi
+
 if [ "$HONK_ENABLED" -eq 1 ]; then
 	echo " "
 	echo "Fetching official daeuniverse honk packages..."
@@ -151,6 +174,28 @@ if [ "$HONK_ENABLED" -eq 1 ]; then
 		echo "Cloning daeuniverse/honk tag: $HONK_TAG"
 		git clone --depth=1 --single-branch --branch "$HONK_TAG" \
 			"https://github.com/daeuniverse/honk.git" ./package/honk/src
+	fi
+fi
+
+if [ "$HONKGATE_ENABLED" -eq 1 ]; then
+	echo " "
+	echo "Fetching coffeelb/HonkGate packages..."
+	rm -rf ./package/HonkGate
+	git clone --depth=1 --single-branch --branch main \
+		"https://github.com/coffeelb/HonkGate.git" ./package/HonkGate
+
+	cp -f "${GITHUB_WORKSPACE}/.github/scripts/honk-build-wrapper.sh" ./package/HonkGate/honk-core/ci-build.sh
+	chmod +x ./package/HonkGate/honk-core/ci-build.sh
+	sed -i 's|sh "\$(PKG_DIR)/build\.sh"|HONK_EXPECT_DOONA=0 HONK_BIN_CACHE="$(TOPDIR)/.honk-bin-cache/honk-core" sh "$(PKG_DIR)/ci-build.sh"|' ./package/HonkGate/honk-core/Makefile
+	grep -Fq 'HONK_EXPECT_DOONA=0 HONK_BIN_CACHE="$(TOPDIR)/.honk-bin-cache/honk-core" sh "$(PKG_DIR)/ci-build.sh"' ./package/HonkGate/honk-core/Makefile ||
+		{ echo "ERROR: honkgate ci-build wrapper patch check failed" >&2; exit 1; }
+
+	if [ "${WRT_TEST:-false}" != "true" ]; then
+		HONK_TAG=$(grep -oP '^HONK_GIT_TAG:=\$\(if \$\(HONK_GIT_TAG\),\$\(HONK_GIT_TAG\),\K[^)]+' ./package/HonkGate/honk-core/Makefile || true)
+		HONK_TAG=${HONK_TAG:-v0.1.0-beta.8}
+		echo "Cloning daeuniverse/honk tag: $HONK_TAG"
+		git clone --depth=1 --single-branch --branch "$HONK_TAG" \
+			"https://github.com/daeuniverse/honk.git" ./package/HonkGate/honk-core/src
 	fi
 fi
 

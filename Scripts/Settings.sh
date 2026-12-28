@@ -64,19 +64,36 @@ else
 	echo "CONFIG_PACKAGE_luci-app-mimogate=n" >> ./.config
 	echo "CONFIG_PACKAGE_mihomo-meta=n" >> ./.config
 fi
+if [ "${WRT_HONK:-false}" = "true" ] && [ "${WRT_HONKGATE:-false}" = "true" ]; then
+	echo "ERROR: WRT_HONK and WRT_HONKGATE are mutually exclusive." >&2
+	exit 1
+fi
 if [ "${WRT_HONK:-false}" = "true" ]; then
 	echo "CONFIG_PACKAGE_honk=y" >> ./.config
+	echo "CONFIG_PACKAGE_honk-core=n" >> ./.config
 	echo "CONFIG_PACKAGE_honk-geodata=y" >> ./.config
 	echo "# CONFIG_PACKAGE_honk-geodata-none is not set" >> ./.config
 	echo "CONFIG_PACKAGE_vmlinux-btf-builtin=y" >> ./.config
 	echo "# CONFIG_PACKAGE_vmlinux-btf is not set" >> ./.config
 	echo "CONFIG_PACKAGE_luci-app-honk=y" >> ./.config
+	echo "CONFIG_PACKAGE_luci-app-honkgate=n" >> ./.config
+elif [ "${WRT_HONKGATE:-false}" = "true" ]; then
+	echo "CONFIG_PACKAGE_honk=n" >> ./.config
+	echo "CONFIG_PACKAGE_honk-core=y" >> ./.config
+	echo "CONFIG_PACKAGE_honk-geodata=y" >> ./.config
+	echo "# CONFIG_PACKAGE_honk-geodata-none is not set" >> ./.config
+	echo "CONFIG_PACKAGE_vmlinux-btf-builtin=y" >> ./.config
+	echo "# CONFIG_PACKAGE_vmlinux-btf is not set" >> ./.config
+	echo "CONFIG_PACKAGE_luci-app-honk=n" >> ./.config
+	echo "CONFIG_PACKAGE_luci-app-honkgate=y" >> ./.config
 else
 	echo "CONFIG_PACKAGE_honk=n" >> ./.config
+	echo "CONFIG_PACKAGE_honk-core=n" >> ./.config
 	echo "CONFIG_PACKAGE_honk-geodata=n" >> ./.config
 	echo "CONFIG_PACKAGE_honk-geodata-none=n" >> ./.config
 	echo "CONFIG_PACKAGE_vmlinux-btf-builtin=n" >> ./.config
 	echo "CONFIG_PACKAGE_luci-app-honk=n" >> ./.config
+	echo "CONFIG_PACKAGE_luci-app-honkgate=n" >> ./.config
 fi
 if [ "${WRT_FASTWG:-false}" = "true" ]; then
 	echo "CONFIG_PACKAGE_luci-app-fastwg=y" >> ./.config

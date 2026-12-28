@@ -20,6 +20,11 @@ on:
         default: false
         required: false
         type: boolean
+      HONKGATE:
+        description: '包含 honkgate（luci-app-honkgate + honk-core + vmlinux-btf-builtin）'
+        default: false
+        required: false
+        type: boolean
       HONK:
         description: '包含 honk（honk + luci-app-honk + vmlinux-btf-builtin）'
         default: false
@@ -85,6 +90,7 @@ jobs:
       #可选插件
       WRT_SINGGATE: ${{inputs.SINGGATE || false}}
       WRT_MIMOGATE: ${{inputs.MIMOGATE || false}}
+      WRT_HONKGATE: ${{inputs.HONKGATE || false}}
       WRT_HONK: ${{inputs.HONK || false}}
       WRT_FASTWG: ${{inputs.FASTWG || false}}
       WRT_FASTOVPN: ${{inputs.FASTOVPN || false}}

@@ -40,6 +40,10 @@ on:
         required: false
         default: false
         type: boolean
+      WRT_HONKGATE:
+        required: false
+        default: false
+        type: boolean
       WRT_HONK:
         required: false
         default: false
@@ -72,6 +76,7 @@ env:
   WRT_SOURCE: ${{inputs.WRT_SOURCE}}
   WRT_SINGGATE: ${{inputs.WRT_SINGGATE}}
   WRT_MIMOGATE: ${{inputs.WRT_MIMOGATE}}
+  WRT_HONKGATE: ${{inputs.WRT_HONKGATE}}
   WRT_HONK: ${{inputs.WRT_HONK}}
   WRT_FASTWG: ${{inputs.WRT_FASTWG}}
   WRT_FASTOVPN: ${{inputs.WRT_FASTOVPN}}
@@ -124,6 +129,10 @@ jobs:
       - name: Initialization Values
         id: initialize-values
         run: |
+          if [ "${WRT_HONK:-false}" = "true" ] && [ "${WRT_HONKGATE:-false}" = "true" ]; then
+            echo "::error::WRT_HONK 与 WRT_HONKGATE 互斥（honk 与 honk-core 冲突），请勿同时勾选。"
+            exit 1
+          fi
           WRT_TARGET=$(grep -m 1 -oP '^CONFIG_TARGET_\K[^=_]+(?=\=y)' "./Config/$WRT_CONFIG.txt")
           WRT_SUBTARGET=$(grep -m 1 -oP "^CONFIG_TARGET_${WRT_TARGET}_\K[^=_]+(?=\=y)" "./Config/$WRT_CONFIG.txt")
           WRT_CACHE_OS=$(. /etc/os-release && printf '%s-%s' "$ID" "$VERSION_ID")
@@ -177,11 +186,13 @@ jobs:
             printf 'CONFIG_PACKAGE_luci-app-mimogate=%s\nCONFIG_PACKAGE_mihomo-meta=%s\n' \
               "$([ "${WRT_MIMOGATE:-false}" = "true" ] && echo y || echo n)" \
               "$([ "${WRT_MIMOGATE:-false}" = "true" ] && echo y || echo n)"
-            printf 'CONFIG_PACKAGE_honk=%s\nCONFIG_PACKAGE_vmlinux-btf-builtin=%s\nCONFIG_PACKAGE_luci-app-honk=%s\n' \
-              "$([ "${WRT_HONK:-false}" = "true" ] && echo y || echo n)" \
-              "$([ "${WRT_HONK:-false}" = "true" ] && echo y || echo n)" \
-              "$([ "${WRT_HONK:-false}" = "true" ] && echo y || echo n)"
-            [ "${WRT_HONK:-false}" = "true" ] && printf '# CONFIG_PACKAGE_vmlinux-btf is not set\n' || true
+            if [ "${WRT_HONK:-false}" = "true" ]; then
+              printf 'CONFIG_PACKAGE_honk=y\nCONFIG_PACKAGE_vmlinux-btf-builtin=y\nCONFIG_PACKAGE_luci-app-honk=y\n# CONFIG_PACKAGE_vmlinux-btf is not set\n'
+            elif [ "${WRT_HONKGATE:-false}" = "true" ]; then
+              printf 'CONFIG_PACKAGE_honk-core=y\nCONFIG_PACKAGE_honk-geodata=y\nCONFIG_PACKAGE_vmlinux-btf-builtin=y\nCONFIG_PACKAGE_luci-app-honkgate=y\n# CONFIG_PACKAGE_vmlinux-btf is not set\n'
+            else
+              printf 'CONFIG_PACKAGE_honk=n\nCONFIG_PACKAGE_vmlinux-btf-builtin=n\nCONFIG_PACKAGE_luci-app-honk=n\n'
+            fi
             printf 'CONFIG_PACKAGE_luci-app-fastwg=%s\n' \
               "$([ "${WRT_FASTWG:-false}" = "true" ] && echo y || echo n)"
             printf 'CONFIG_PACKAGE_luci-app-fastovpn=%s\n' \
@@ -323,9 +334,17 @@ jobs:
         run: |
           set -euo pipefail
           cd ./wrt/
-          if ! grep -Fqx 'CONFIG_PACKAGE_honk=y' .config; then
+          HONK_PKG_DIR=""
+          HONK_CACHE_PREFIX=""
+          if grep -Fqx 'CONFIG_PACKAGE_honk=y' .config; then
+            HONK_PKG_DIR="package/honk"
+            HONK_CACHE_PREFIX="honk-bin-${WRT_CACHE_OS}-${WRT_CACHE_TARGET}"
+          elif grep -Fqx 'CONFIG_PACKAGE_honk-core=y' .config; then
+            HONK_PKG_DIR="package/HonkGate/honk-core"
+            HONK_CACHE_PREFIX="honkgate-bin-${WRT_CACHE_OS}-${WRT_CACHE_TARGET}"
+          else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "honk is not enabled; skipping honk setup"
+            echo "honk / honk-core is not enabled; skipping honk setup"
             exit 0
           fi
 
@@ -339,20 +358,21 @@ jobs:
               HEAD:toolchain/kernel-headers
           } | sha256sum | cut -c1-12)
 
-          cd ./package/honk/src
+          cd "${HONK_PKG_DIR}/src"
           STABLE=$(grep -oP '^channel\s*=\s*"\K[^"]+' rust-toolchain.toml)
           EBPF_NIGHTLY=$(grep -oP '^channel\s*=\s*"\K[^"]+' crates/honk-ebpf/rust-toolchain.toml)
           HONK_COMMIT=$(git rev-parse HEAD)
           HONK_RECIPE_HASH=$(sha256sum ../Makefile ../build.sh ../ci-build.sh .github/ci/pins.env | sha256sum | cut -c1-12)
-          HONK_CACHE_PREFIX="honk-bin-${WRT_CACHE_OS}-${WRT_CACHE_TARGET}"
           HONK_CACHE_KEY="${HONK_CACHE_PREFIX}-${HONK_COMMIT}-${STABLE}-${EBPF_NIGHTLY}-${HONK_RECIPE_HASH}-${HONK_TOOLCHAIN_HASH}"
           {
             echo "enabled=true"
+            echo "src_dir=${HONK_PKG_DIR}/src"
             echo "stable=$STABLE"
             echo "ebpf_nightly=$EBPF_NIGHTLY"
             echo "cache_prefix=$HONK_CACHE_PREFIX"
             echo "cache_key=$HONK_CACHE_KEY"
           } >> "$GITHUB_OUTPUT"
+          echo "Honk package dir: $HONK_PKG_DIR"
           echo "Honk Rust stable: $STABLE"
           echo "Honk eBPF nightly: $EBPF_NIGHTLY"
           echo "Honk binary cache key: $HONK_CACHE_KEY"
@@ -370,7 +390,7 @@ jobs:
         if: ${{ !inputs.WRT_TEST && steps.honk-meta.outputs.enabled == 'true' && steps.honk-cache-restore.outputs.cache-hit != 'true' }}
         run: |
           set -euo pipefail
-          cd ./wrt/package/honk/src
+          cd "./wrt/${{steps.honk-meta.outputs.src_dir}}"
 
           RUSTUP_BIN=$(command -v rustup || true)
           if [ -z "$RUSTUP_BIN" ]; then

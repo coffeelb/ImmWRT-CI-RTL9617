@@ -11,6 +11,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 HONK_SRC="${HONK_SRC:?HONK_SRC is not set}"
 HONK_GIT_TAG="${HONK_GIT_TAG:?HONK_GIT_TAG is not set}"
 CACHE_BIN="${HONK_BIN_CACHE:-}"
+EXPECT_DOONA="${HONK_EXPECT_DOONA:-1}"
 
 verify_honk_binary() {
 	binary="$1"
@@ -26,11 +27,13 @@ verify_honk_binary() {
 	fi
 	echo "honk: ${binary} embeds version ${HONK_GIT_TAG}"
 
-	if ! grep -aq 'index.html' "${binary}"; then
-		echo "honk: ${binary} does not contain the embedded doona UI" >&2
-		return 1
+	if [ "${EXPECT_DOONA}" = "1" ]; then
+		if ! grep -aq 'index.html' "${binary}"; then
+			echo "honk: ${binary} does not contain the embedded doona UI" >&2
+			return 1
+		fi
+		echo "honk: ${binary} contains the embedded doona UI"
 	fi
-	echo "honk: ${binary} contains the embedded doona UI"
 
 	if readelf -l "${binary}" | grep -q 'program interpreter'; then
 		interpreter="$(readelf -l "${binary}" \
