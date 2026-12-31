@@ -105,6 +105,11 @@ if [ "${WRT_FASTOVPN:-false}" = "true" ]; then
 else
 	echo "CONFIG_PACKAGE_luci-app-fastovpn=n" >> ./.config
 fi
+if [ "${WRT_CDDNS:-false}" = "true" ]; then
+	echo "CONFIG_PACKAGE_luci-app-cddns=y" >> ./.config
+else
+	echo "CONFIG_PACKAGE_luci-app-cddns=n" >> ./.config
+fi
 
 #手动调整的插件
 if [ -n "$WRT_PACKAGE" ]; then

@@ -56,6 +56,10 @@ on:
         required: false
         default: false
         type: boolean
+      WRT_CDDNS:
+        required: false
+        default: false
+        type: boolean
       WRT_PACKAGE:
         required: false
         type: string
@@ -80,6 +84,7 @@ env:
   WRT_HONK: ${{inputs.WRT_HONK}}
   WRT_FASTWG: ${{inputs.WRT_FASTWG}}
   WRT_FASTOVPN: ${{inputs.WRT_FASTOVPN}}
+  WRT_CDDNS: ${{inputs.WRT_CDDNS}}
   WRT_PACKAGE: ${{inputs.WRT_PACKAGE}}
   WRT_TEST: ${{inputs.WRT_TEST}}
 
@@ -197,6 +202,8 @@ jobs:
               "$([ "${WRT_FASTWG:-false}" = "true" ] && echo y || echo n)"
             printf 'CONFIG_PACKAGE_luci-app-fastovpn=%s\n' \
               "$([ "${WRT_FASTOVPN:-false}" = "true" ] && echo y || echo n)"
+            printf 'CONFIG_PACKAGE_luci-app-cddns=%s\n' \
+              "$([ "${WRT_CDDNS:-false}" = "true" ] && echo y || echo n)"
             printf '%b\n' "${WRT_PACKAGE:-}"
           )
           CACHE_FLAG() {

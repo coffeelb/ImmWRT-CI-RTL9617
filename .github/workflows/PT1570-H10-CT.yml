@@ -40,6 +40,11 @@ on:
         default: false
         required: false
         type: boolean
+      CDDNS:
+        description: '包含 cddns（luci-app-cddns）'
+        default: false
+        required: false
+        type: boolean
       PACKAGE:
         description: '手动调整插件包，多个请用\n符号隔开。'
         required: false
@@ -94,6 +99,7 @@ jobs:
       WRT_HONK: ${{inputs.HONK || false}}
       WRT_FASTWG: ${{inputs.FASTWG || false}}
       WRT_FASTOVPN: ${{inputs.FASTOVPN || false}}
+      WRT_CDDNS: ${{inputs.CDDNS || false}}
       #插件调整
       WRT_PACKAGE: ${{inputs.PACKAGE}}
       #仅输出配置文件
