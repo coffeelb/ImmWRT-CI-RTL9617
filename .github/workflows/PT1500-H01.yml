@@ -71,7 +71,7 @@ jobs:
       matrix:
         CONFIG: [PT1500-H01]
         REPO_INFO:
-          - {SOURCE: "crysister/rtl9617c-immortalwrt", BRANCH: "master"}
+          - {SOURCE: "coffeelb/rtl9617c-immortalwrt", BRANCH: "test/ovpn-intree-a55"}
 
     #调用公用编译核心WRT-CORE.yml
     uses: ./.github/workflows/WRT-CORE.yml
